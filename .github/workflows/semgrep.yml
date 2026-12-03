@@ -1,4 +1,4 @@
-name: SecureFlow - SAST Security Scan
+name: SecureFlow - SAST and Dependency Security
 
 on:
   push:
@@ -7,14 +7,37 @@ on:
     branches: [main]
 
 jobs:
-  semgrep:
-    name: Semgrep SAST
+  security:
+    name: SAST and Dependency Scan
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Node.js setup
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Node.js dependencies
+        run: npm ci
+
+      # Automated application tests
+      - name: Run application tests
+        run: npm test
+
+      # Production dependency security gate
+      - name: Production dependency security gate
+        run: npm audit --omit=dev --audit-level=moderate
+
+      # Full dependency scan: block high and critical vulnerabilities
+      - name: Full dependency audit
+        run: npm audit --audit-level=high
+
+      # Semgrep setup
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -23,8 +46,10 @@ jobs:
       - name: Install Semgrep
         run: pip install semgrep
 
+      # SAST scan
       - name: Scan application source code
-        # CSRF rule excluded temporarily: current app has no state-changing routes
         run: semgrep scan --config auto -j 1 --max-memory 1000 --exclude-rule javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage --error src/
+
+      # Custom credential detection
       - name: Scan for hardcoded credentials
         run: semgrep scan --config security-labs/hardcoded-credentials.yml --error security-labs/vulnerable-example.js
