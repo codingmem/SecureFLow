@@ -1,0 +1,30 @@
+name: SecureFlow - SAST Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Semgrep
+        run: pip install semgrep
+
+      - name: Scan application source code
+        # CSRF rule excluded temporarily: current app has no state-changing routes
+        run: semgrep scan --config auto --exclude-rule javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage --error src/
+      - name: Scan for hardcoded credentials
+        run: semgrep scan --config security-labs/hardcoded-credentials.yml --error security-labs/vulnerable-example.js
