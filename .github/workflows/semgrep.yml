@@ -25,6 +25,6 @@ jobs:
 
       - name: Scan application source code
         # CSRF rule excluded temporarily: current app has no state-changing routes
-        run: semgrep scan --config auto --exclude-rule javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage --error src/
+        run: semgrep scan --config auto -j 1 --max-memory 1000 --exclude-rule javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage --error src/
       - name: Scan for hardcoded credentials
         run: semgrep scan --config security-labs/hardcoded-credentials.yml --error security-labs/vulnerable-example.js
