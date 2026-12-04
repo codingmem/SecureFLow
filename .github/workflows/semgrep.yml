@@ -1,4 +1,4 @@
-name: SecureFlow - SAST, Dependency and Container Security
+name: SecureFlow - SAST, Dependency, Container and DAST Security
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   security:
-    name: SAST and Dependency Scan
+    name: Complete DevSecOps Security Pipeline
     runs-on: ubuntu-latest
 
     steps:
@@ -67,3 +67,67 @@ jobs:
           ignore-unfixed: false
           vuln-type: 'os,library'
           severity: 'HIGH,CRITICAL'
+
+
+
+      # Build the remediated DAST application
+      - name: Build remediated DAST Docker image
+        run: |
+          docker build \
+            -f security-labs/dast/Dockerfile \
+            --build-arg APP_FILE=remediated-app.js \
+            -t secureflow-dast:ci .
+
+      # Start the DAST target application
+      - name: Start remediated DAST application
+        run: |
+          docker network create secureflow-dast-ci-network
+
+          docker run -d \
+            --name secureflow-dast-ci \
+            --network secureflow-dast-ci-network \
+            -p 3001:3001 \
+            secureflow-dast:ci
+
+          # Wait until the application responds
+          for attempt in {1..30}; do
+            if curl --fail --silent http://localhost:3001/ > /dev/null; then
+              echo "DAST application is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "DAST application failed to start."
+          docker logs secureflow-dast-ci
+          exit 1
+
+      # Run OWASP ZAP DAST scan
+      - name: Run OWASP ZAP baseline scan
+        run: |
+          mkdir -p zap-ci-results
+
+          docker run --rm \
+            --network secureflow-dast-ci-network \
+            -v "${{ github.workspace }}/zap-ci-results:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t http://secureflow-dast-ci:3001 \
+            -r zap-ci-report.html \
+            -I
+
+      # Save the ZAP HTML report
+      - name: Upload OWASP ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secureflow-zap-dast-report
+          path: zap-ci-results/zap-ci-report.html
+          if-no-files-found: warn
+
+      # Clean up DAST resources
+      - name: Clean up DAST container and network
+        if: always()
+        run: |
+          docker rm -f secureflow-dast-ci || true
+          docker network rm secureflow-dast-ci-network || true
