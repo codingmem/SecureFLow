@@ -106,6 +106,7 @@ jobs:
       - name: Run OWASP ZAP baseline scan
         run: |
           mkdir -p zap-ci-results
+          chmod 777 zap-ci-results
 
           docker run --rm \
             --network secureflow-dast-ci-network \
