@@ -116,14 +116,34 @@ jobs:
             -r zap-ci-report.html \
             -I
 
-      # Save the ZAP HTML report
+
+
+      # Verify that the ZAP report was generated
+      - name: Verify OWASP ZAP report
+        if: always()
+        run: |
+          echo "Checking ZAP report..."
+          ls -lah zap-ci-results/
+
+          if [ ! -s zap-ci-results/zap-ci-report.html ]; then
+            echo "ERROR: ZAP HTML report was not generated."
+            exit 1
+          fi
+
+          echo "ZAP HTML report generated successfully."
+
+      # Upload the ZAP HTML report to GitHub Actions
       - name: Upload OWASP ZAP report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: secureflow-zap-dast-report
           path: zap-ci-results/zap-ci-report.html
-          if-no-files-found: warn
+          if-no-files-found: error
+          retention-days: 30
+
+
+
 
       # Clean up DAST resources
       - name: Clean up DAST container and network
